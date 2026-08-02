@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bemba-English Translation Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1>Bemba-English Translator</h1>
+                <p class="subtitle">AI-Powered Translation and Conversation Assistant</p>
+                <div class="model-status" id="modelStatus">
+                    <span class="status-indicator" id="statusIndicator">●</span>
+                    <span id="statusText">Checking local models...</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="language-indicator" id="languageIndicator">
+                <span>Current Mode:</span>
+                <strong id="currentLanguage">English Conversation</strong>
+            </div>
+
+            <div class="mode-selector">
+                <button class="mode-btn active" id="englishBtn" data-mode="english">
+                    <span class="btn-icon">💬</span>
+                    <span class="btn-text">English Conversation</span>
+                </button>
+                <button class="mode-btn" id="bembaBtn" data-mode="bemba">
+                    <span class="btn-icon">🗣️</span>
+                    <span class="btn-text">Bemba Conversation</span>
+                </button>
+                <button class="mode-btn" id="translateBtn" data-mode="translate">
+                    <span class="btn-icon">🔤</span>
+                    <span class="btn-text">Translation Mode</span>
+                </button>
+                <button class="mode-btn secondary" id="clearBtn">
+                    <span class="btn-icon">🗑️</span>
+                    <span class="btn-text">Clear History</span>
+                </button>
+            </div>
+
+            <div class="mode-selector" id="translationDirection" hidden>
+                <button class="mode-btn active" id="bembaToEnglishBtn">
+                    <span class="btn-text">Bemba to English</span>
+                </button>
+                <button class="mode-btn" id="englishToBembaBtn">
+                    <span class="btn-text">English to Bemba</span>
+                </button>
+            </div>
+
+            <div class="chat-container" id="chatContainer">
+                <div class="message bot-message welcome-message">
+                    <div class="message-content">
+                        <strong>Welcome to Bemba-English Translator!</strong>
+                        <p>Choose a mode above to start:</p>
+                        <ul>
+                            <li><strong>English Conversation</strong>: Chat in English</li>
+                            <li><strong>Bemba Conversation</strong>: Chat in Bemba</li>
+                            <li><strong>Translation Mode</strong>: Translate words and phrases</li>
+                        </ul>
+                        <p>The assistant runs locally and does not need an internet connection.</p>
+                    </div>
+                    <div class="message-time" id="welcomeTime"></div>
+                </div>
+                <div class="typing-indicator" id="typingIndicator">
+                    <div class="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <span class="typing-text">Translating...</span>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <input type="text" class="input-field" id="userInput"
+                           placeholder="Type your message here..."
+                           maxlength="500"
+                           disabled>
+                    <div class="input-actions">
+                        <button class="action-btn" id="emojiBtn" title="Add emoji">😊</button>
+                        <button class="action-btn" id="sendBtn" disabled>
+                            <span class="send-text">Send</span>
+                            <span class="send-icon">➤</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-hint" id="inputHint">
+                    Type "start" to begin conversation or enter text to translate
+                </div>
+            </div>
+        </main>
+
+        <footer class="instructions">
+            <div class="instructions-content">
+                <p><strong>Quick Guide:</strong></p>
+                <ul>
+                    <li>Type <code>start</code> to begin a conversation</li>
+                    <li>Type <code>stop</code> to end the conversation</li>
+                    <li>In translation mode, enter any word or phrase</li>
+                    <li>Language detection is automatic in translation mode</li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Set welcome message time
+        document.getElementById('welcomeTime').textContent = new Date().toLocaleTimeString();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM Elements
+            const chatContainer = document.getElementById('chatContainer');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const englishBtn = document.getElementById('englishBtn');
+            const bembaBtn = document.getElementById('bembaBtn');
+            const translateBtn = document.getElementById('translateBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const emojiBtn = document.getElementById('emojiBtn');
+            const currentLanguage = document.getElementById('currentLanguage');
+            const typingIndicator = document.getElementById('typingIndicator');
+            const inputHint = document.getElementById('inputHint');
+            const modelStatus = document.getElementById('modelStatus');
+            const statusIndicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            const translationDirection = document.getElementById('translationDirection');
+            const bembaToEnglishBtn = document.getElementById('bembaToEnglishBtn');
+            const englishToBembaBtn = document.getElementById('englishToBembaBtn');
+
+            // State variables
+            let conversationActive = false;
+            let currentMode = 'english';
+            let sourceLanguage = 'Bemba';
+            let targetLanguage = 'English';
+
+            // Initialize the application
+            initializeApp();
+
+            async function initializeApp() {
+                // Check model status
+                await checkModelStatus();
+
+                // Load conversation history
+                await loadConversationHistory();
+
+                // Enable input
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+
+                // Set up event listeners
+                setupEventListeners();
+            }
+
+            function setupEventListeners() {
+                // Mode selection
+                englishBtn.addEventListener('click', () => setMode('english'));
+                bembaBtn.addEventListener('click', () => setMode('bemba'));
+                translateBtn.addEventListener('click', () => setMode('translate'));
+                clearBtn.addEventListener('click', clearHistory);
+
+                // Send message
+                sendBtn.addEventListener('click', sendMessage);
+                userInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter' && !sendBtn.disabled) {
+                        sendMessage();
+                    }
+                });
+
+                // Input validation
+                userInput.addEventListener('input', validateInput);
+
+                // Emoji button (placeholder)
+                emojiBtn.addEventListener('click', showEmojiPicker);
+                bembaToEnglishBtn.addEventListener('click', () => setTranslationDirection('Bemba', 'English'));
+                englishToBembaBtn.addEventListener('click', () => setTranslationDirection('English', 'Bemba'));
+            }
+
+            async function checkModelStatus() {
+                try {
+                    const response = await fetch('/api/model_status');
+                    const data = await response.json();
+
+                    if (response.ok && data.model_loaded) {
+                        statusIndicator.style.color = '#4CAF50';
+                        statusText.textContent = `Offline models ready (${data.device})`;
+                        modelStatus.classList.add('online');
+                    } else {
+                        statusIndicator.style.color = '#f44336';
+                        const missing = Object.entries(data.resources || {})
+                            .filter(([, ready]) => !ready)
+                            .map(([name]) => name.replaceAll('_', ' '))
+                            .join(', ');
+                        statusText.textContent = `Missing local model: ${missing || 'unknown'}`;
+                        modelStatus.classList.add('offline');
+                    }
+                } catch (error) {
+                    console.error('Error checking model status:', error);
+                    statusIndicator.style.color = '#ff9800';
+                    statusText.textContent = 'Local server is not running';
+                    modelStatus.classList.add('offline');
+                }
+            }
+
+            async function setMode(mode) {
+                currentMode = mode;
+
+                // Update UI
+                updateModeButtons(mode);
+                updateInputPlaceholder(mode);
+                updateInputHint(mode);
+
+                try {
+                    const response = await fetch('/api/set_mode', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ mode: mode })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.status === 'success') {
+                        // Reload history to reflect mode change
+                        await loadConversationHistory();
+                    } else {
+                        showError('Failed to change mode: ' + (data.error || 'Unknown error'));
+                    }
+                } catch (error) {
+                    console.error('Error setting mode:', error);
+                    showError('Failed to change mode. Please check your connection.');
+                }
+            }
+
+            function updateModeButtons(activeMode) {
+                // Remove active class from all buttons
+                englishBtn.classList.remove('active');
+                bembaBtn.classList.remove('active');
+                translateBtn.classList.remove('active');
+
+                // Add active class to current mode button
+                document.getElementById(activeMode + 'Btn').classList.add('active');
+                translationDirection.hidden = activeMode !== 'translate';
+
+                // Update language indicator
+                const modeNames = {
+                    'english': 'English Conversation',
+                    'bemba': 'Bemba Conversation',
+                    'translate': 'Translation Mode'
+                };
+                currentLanguage.textContent = modeNames[activeMode];
+            }
+
+            function setTranslationDirection(source, target) {
+                sourceLanguage = source;
+                targetLanguage = target;
+                bembaToEnglishBtn.classList.toggle('active', source === 'Bemba');
+                englishToBembaBtn.classList.toggle('active', source === 'English');
+                updateInputPlaceholder('translate');
+                inputHint.textContent = `${source} to ${target} using local models`;
+                userInput.focus();
+            }
+
+            function updateInputPlaceholder(mode) {
+                const placeholders = {
+                    'english': 'Type your message in English...',
+                    'bemba': 'Landalapo mu Bemba...',
+                    'translate': `Enter ${sourceLanguage} text to translate...`
+                };
+                userInput.placeholder = placeholders[mode];
+            }
+
+            function updateInputHint(mode) {
+                const hints = {
+                    'english': 'Type "start" to begin conversation in English',
+                    'bemba': 'Londapo "start" ukutandila ukulanda mu Bemba',
+                    'translate': `${sourceLanguage} to ${targetLanguage} using local models`
+                };
+                inputHint.textContent = hints[mode];
+            }
+
+            async function sendMessage() {
+                const message = userInput.value.trim();
+                if (!message) return;
+
+                // Add user message to chat
+                addMessage('user', message);
+
+                // Clear input
+                userInput.value = '';
+                validateInput();
+
+                // Show typing indicator
+                showTypingIndicator();
+
+                try {
+                    const response = await fetch('/api/send_message', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            message: message,
+                            source_lang: sourceLanguage,
+                            target_lang: targetLanguage
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    // Hide typing indicator
+                    hideTypingIndicator();
+
+                    if (data.error) {
+                        addMessage('bot', 'Error: ' + data.error, true);
+                    } else {
+                        addMessage('bot', data.response);
+                        conversationActive = data.conversation_active || false;
+                    }
+                } catch (error) {
+                    hideTypingIndicator();
+                    console.error('Error sending message:', error);
+                    addMessage('bot', 'The local server is unavailable. Restart the offline app and try again.', true);
+                }
+            }
+
+            function validateInput() {
+                const message = userInput.value.trim();
+                const isValid = message.length > 0;
+
+                sendBtn.disabled = !isValid;
+            }
+
+            function showTypingIndicator() {
+                typingIndicator.style.display = 'flex';
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            function hideTypingIndicator() {
+                typingIndicator.style.display = 'none';
+            }
+
+            async function loadConversationHistory() {
+                try {
+                    const response = await fetch('/api/conversation_history');
+                    const data = await response.json();
+
+                    if (data.history && data.history.length > 0) {
+                        // Clear current chat (keep welcome message)
+                        const messages = chatContainer.querySelectorAll('.message:not(.welcome-message)');
+                        messages.forEach(msg => msg.remove());
+
+                        // Add history messages
+                        data.history.forEach(msg => {
+                            if (msg.role === 'user' || msg.role === 'bot') {
+                                addMessage(msg.role, msg.message, msg.role === 'bot' && msg.original);
+                            }
+                        });
+                    }
+
+                    conversationActive = data.active || false;
+                    currentMode = data.current_mode || 'english';
+
+                    // Update UI to reflect current state
+                    updateModeButtons(currentMode);
+                    updateInputPlaceholder(currentMode);
+                    updateInputHint(currentMode);
+
+                } catch (error) {
+                    console.error('Error loading history:', error);
+                }
+            }
+
+            async function clearHistory() {
+                if (!confirm('Are you sure you want to clear the conversation history?')) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/api/clear_history', {
+                        method: 'POST'
+                    });
+
+                    const data = await response.json();
+
+                    if (data.status === 'success') {
+                        // Clear chat container (keep welcome message)
+                        const messages = chatContainer.querySelectorAll('.message:not(.welcome-message)');
+                        messages.forEach(msg => msg.remove());
+
+                        addMessage('bot', 'Conversation history cleared. Select a mode to start.');
+                    }
+                } catch (error) {
+                    console.error('Error clearing history:', error);
+                    showError('The local server is unavailable');
+                }
+            }
+
+            function addMessage(sender, text, isError = false) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message');
+                messageDiv.classList.add(sender === 'user' ? 'user-message' : 'bot-message');
+
+                if (isError) {
+                    messageDiv.classList.add('error-message');
+                }
+
+                const time = new Date().toLocaleTimeString();
+
+                messageDiv.innerHTML = `
+                    <div class="message-content">${escapeHtml(text)}</div>
+                    <div class="message-time">${time}</div>
+                `;
+
+                chatContainer.insertBefore(messageDiv, typingIndicator);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            function showEmojiPicker() {
+                // Simple emoji picker implementation
+                const emojis = ['😀', '😊', '😂', '🤔', '👍', '❤️', '🙏', '🎉'];
+                const picker = document.createElement('div');
+                picker.className = 'emoji-picker';
+                picker.innerHTML = emojis.map(emoji =>
+                    `<span class="emoji-option">${emoji}</span>`
+                ).join('');
+
+                // Position near emoji button
+                const rect = emojiBtn.getBoundingClientRect();
+                picker.style.position = 'fixed';
+                picker.style.top = (rect.top - 200) + 'px';
+                picker.style.left = rect.left + 'px';
+
+                // Add click handlers
+                picker.querySelectorAll('.emoji-option').forEach(option => {
+                    option.addEventListener('click', () => {
+                        userInput.value += option.textContent;
+                        userInput.focus();
+                        document.body.removeChild(picker);
+                    });
+                });
+
+                // Close picker when clicking outside
+                setTimeout(() => {
+                    document.addEventListener('click', function closePicker(e) {
+                        if (!picker.contains(e.target) && e.target !== emojiBtn) {
+                            document.body.removeChild(picker);
+                            document.removeEventListener('click', closePicker);
+                        }
+                    });
+                }, 100);
+
+                document.body.appendChild(picker);
+            }
+
+            function showError(message) {
+                addMessage('bot', message, true);
+            }
+
+            function showOfflineMessage() {
+                addMessage('bot', 'The local server is unavailable. Restart the offline app.', true);
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        });
+    </script>
+</body>
+</html>

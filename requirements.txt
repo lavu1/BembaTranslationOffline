@@ -1,0 +1,7 @@
+flask>=2.3,<4
+torch>=2.0
+transformers>=4.53,<5
+sentencepiece>=0.1.99
+sacremoses>=0.1.1
+safetensors>=0.4
+huggingface-hub>=0.32,<2
