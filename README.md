@@ -1,44 +1,84 @@
-# Bemba Translation Offline
+# Bemba–English Offline Translation and Conversational AI
 
-An offline Bemba-English translation and conversational assistant developed as
-a Master of Information Systems project. After the model files have been
-downloaded once, all inference runs locally: prompts and conversation history
-are not sent to a cloud service.
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Research software](https://img.shields.io/badge/status-research%20prototype-C98552)](#research-status)
+[![License: MIT](https://img.shields.io/badge/code%20license-MIT-0D766E)](LICENSE)
 
-## What it does
+A resource-conscious neural machine translation and conversational AI system
+for Bemba and English, developed as part of a Master of Information Systems
+research project in Zambia.
+
+The project is designed around a practical question: **can useful African
+language technology run locally on modest hardware, without sending a user's
+text to a cloud service?**
+
+[Try the verified public demonstration](https://lavumweemba.com/#translator)
+· [View the researcher's profile](https://lavumweemba.com/)
+· [Hugging Face profile](https://huggingface.co/lavumweemba)
+
+## Research contribution
+
+- A curated Bemba–English corpus of approximately **350,000 parallel
+  sentences**.
+- Parameter-efficient adaptation of multilingual sequence-to-sequence models.
+- A local inference application supporting translation and conversation.
+- Quantisation experiments intended for constrained computing environments.
+- Automatic evaluation complemented by ratings from **50 native Bemba
+  speakers**.
+
+| Evaluation signal | Reported result |
+| --- | ---: |
+| BLEU | 35.9 |
+| METEOR | 52.4 |
+| Perplexity | 6.76 |
+| Native-speaker cultural-fit rating | 4.1 / 5 |
+
+These are thesis-stage results from the project's documented evaluation setup.
+They should not be treated as universal performance guarantees or compared
+directly with scores produced on different test sets.
+
+## What the application does
 
 - Translates Bemba to English with a fine-tuned mBART model.
 - Translates English to Bemba with a locally stored MarianMT model.
-- Supports Bemba conversation with a fine-tuned mT5 model.
+- Supports Bemba conversation with a fine-tuned encoder–decoder model.
 - Supports English conversation by translating through Bemba locally.
-- Provides a lightweight Flask web interface and stores history on the device.
-- Automatically uses Apple Silicon, CUDA, or CPU when available.
+- Provides a lightweight Flask interface and keeps conversation history on the
+  device.
+- Selects Apple Silicon, CUDA or CPU execution automatically.
 
-## Architecture
+## System architecture
 
 ```mermaid
 flowchart LR
-    UI["Flask web interface"] --> MODE{"Selected mode"}
-    MODE -->|"Bemba to English"| MBART["Fine-tuned mBART"]
-    MODE -->|"English to Bemba"| MARIAN["MarianMT"]
-    MODE -->|"Bemba conversation"| MT5["Fine-tuned mT5"]
-    MODE -->|"English conversation"| MARIAN
-    MARIAN --> MT5
-    MT5 --> MBART
+    UI["Local Flask interface"] --> MODE{"Selected task"}
+    MODE -->|"Bemba → English"| MBART["Fine-tuned mBART"]
+    MODE -->|"English → Bemba"| MARIAN["MarianMT"]
+    MODE -->|"Conversation"| CHAT["Bemba dialogue model"]
+    MARIAN --> CHAT
+    CHAT --> MBART
+    MBART --> OUT["Local response"]
+    MARIAN --> OUT
 ```
 
-## Model storage
+The application enables `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` before
+loading inference libraries. Once model artifacts have been downloaded, normal
+application use does not require a network connection.
 
-The large model weights are intentionally excluded from Git. They are stored
-in private Hugging Face repositories while the research project is being
-prepared for wider release:
+## Repository map
 
-- `lavumweemba/bemba-translation-offline` - Bemba-to-English mBART model
-- `lavumweemba/bemba-conversation-mt5` - Bemba conversational mT5 model
-- `Helsinki-NLP/opus-mt-en-bem` - English-to-Bemba MarianMT model
+```text
+app.py                         Flask application and local JSON API
+translation_model.py           Bidirectional translation pipeline
+bemba_chat_model.py            Local conversational-model pipeline
+templates/ and static/         Browser interface
+Bemba mBART Training.ipynb     Training and evaluation workflow
+download_models.py             One-time model download helper
+OFFLINE_README.md              End-user offline setup notes
+```
 
-This keeps the Git repository small and prevents multi-gigabyte binary files
-from being duplicated in its history.
+Large weights, training datasets and local conversation state are deliberately
+excluded from Git. Model artifacts are maintained separately on Hugging Face.
 
 ## Installation
 
@@ -53,8 +93,11 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The two project model repositories are private. After access has been granted,
-authenticate with Hugging Face and download the models:
+The author's fine-tuned checkpoints are currently access-controlled while
+their documentation and release terms are finalised. Researchers can request
+access through the contact details on the
+[academic portfolio](https://lavumweemba.com/#contact). After access is
+granted, authenticate once and download the required artifacts:
 
 ```bash
 .venv/bin/hf auth login
@@ -69,32 +112,54 @@ On macOS, double-click `Start Bemba Assistant.command`, or run:
 .venv/bin/python app.py
 ```
 
-Open <http://127.0.0.1:5000>. The application sets Transformers and Hugging
-Face to offline mode before loading the models.
+Then open <http://127.0.0.1:5000>.
 
-## Project structure
+Command-line translation is also available:
 
-```text
-app.py                         Flask application and local API
-translation_model.py           Bemba-English translation pipeline
-bemba_chat_model.py            Local conversational model pipeline
-templates/ and static/         Browser user interface
-Bemba mBART Training.ipynb     Training workflow
-download_models.py             One-time model download helper
+```bash
+.venv/bin/python translation_model.py --interactive
 ```
 
-The downloaded model directories (`trained350k/`, `conv/`, and `models/`) and
-the original training datasets are excluded from Git.
+## Privacy and responsible use
 
-## Privacy
+- Inference and saved conversation state remain local after model setup.
+- User messages are limited in length by the local API.
+- The interface is a research prototype, not a certified interpreter for
+  medical, legal, emergency or other high-stakes communication.
+- Bemba contains regional and contextual variation; native-speaker review
+  remains essential.
+- Generated dialogue may be incorrect or inappropriate and should be evaluated
+  accordingly.
 
-Runtime inference is local-only. The application sets `HF_HUB_OFFLINE=1` and
-`TRANSFORMERS_OFFLINE=1`, and conversation state is stored locally in
-`data/app_state.json`.
+## Reproducibility notes
+
+The notebook records the training workflow and corpus split used during the
+research. Notebook outputs have been removed from the public repository to
+avoid publishing transient runtime logs, machine paths or authentication
+prompts. Dataset documentation and a formal model card will accompany any
+wider release of the research artifacts.
 
 ## Research status
 
-This repository contains working research software. Model cards, evaluation
-results, dataset documentation, and release licensing will be expanded before
-any public model release.
+This repository is a working research-software release. It supports inspection
+of the architecture and training workflow, but the fine-tuned checkpoints and
+underlying dataset are governed separately from the MIT-licensed application
+source.
 
+## Citation
+
+If this software contributes to academic work, cite the repository using the
+metadata in [`CITATION.cff`](CITATION.cff). Please contact the author before
+redistributing model artifacts or datasets.
+
+## Author
+
+**Lavu Mweemba** — Zambian low-resource NLP researcher and systems engineer<br>
+[Academic portfolio](https://lavumweemba.com/) ·
+[Google Scholar](https://scholar.google.com/citations?user=XB-8kQ8AAAAJ&hl=en) ·
+[Hugging Face](https://huggingface.co/lavumweemba)
+
+## Licence
+
+Application source code is released under the [MIT License](LICENSE). Model
+weights, datasets and third-party checkpoints are not covered by this licence.

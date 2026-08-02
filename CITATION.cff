@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this research software, please cite it using this metadata."
+title: "Bemba-English Offline Translation and Conversational AI"
+type: software
+authors:
+  - family-names: Mweemba
+    given-names: Lavu
+repository-code: "https://github.com/lavu1/BembaTranslationOffline"
+url: "https://lavumweemba.com/#research"
+license: MIT
+version: 0.1.0
+date-released: 2026-08-02
+keywords:
+  - Bemba
+  - natural language processing
+  - low-resource languages
+  - neural machine translation
+  - African language technology
+  - offline AI
+abstract: >-
+  Research software for resource-conscious Bemba-English neural machine
+  translation and local conversational AI, combining multilingual
+  sequence-to-sequence models with an offline Flask application.
