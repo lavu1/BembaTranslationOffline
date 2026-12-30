@@ -261,7 +261,7 @@ def main():
         help="Translate a single text and exit (if omitted, starts interactive mode).",
     )
     parser.add_argument("--source-lang", default="Bemba")
-    parser.add_argument("--target-lang", default="English")
+    # parser.add_argument("--target-lang", default="English")
     parser.add_argument(
         "--en2bem-model",
         default=os.environ.get("EN2BEM_MODEL") or DEFAULT_EN2BEM_MODEL,
